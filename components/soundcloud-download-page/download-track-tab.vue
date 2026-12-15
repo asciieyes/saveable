@@ -72,7 +72,7 @@
 <script lang="ts" setup>
 import JsFileDownloader from 'js-file-downloader'
 import { ID3Writer } from 'browser-id3-writer'
-import type { MediaInfo } from '~/types/media-info'
+import type { MediaInfo, MediaInfoMetadata } from '~/types/media-info'
 import { DEFAULT_DOWNLOAD_ERROR_MESSAGE } from '~/constants/messages'
 import {
     ID3_TITLE,
@@ -123,10 +123,15 @@ async function download() {
 
             const trackInfo: MediaInfo = await response.json()
 
+            const trackM3u8Data = await (await fetch(trackInfo.downloadUrl)).text()
+            const mp3Buffer = await convertM3u8ToMp3(trackM3u8Data)
+
             if (options.includeMetadata && trackInfo.metadata) {
                 await new JsFileDownloader({
                     url: await includeMetadata(
-                        trackInfo as Required<MediaInfo>,
+                        trackInfo.name,
+                        trackInfo.metadata,
+                        mp3Buffer
                     ),
                     filename: trackInfo.name + '.mp3',
                 })
@@ -136,9 +141,12 @@ async function download() {
             }
 
             await new JsFileDownloader({
-                url: trackInfo.downloadUrl,
+                url: URL.createObjectURL(
+                    new Blob([mp3Buffer], { type: 'audio/mpeg' }),
+                ),
                 filename: trackInfo.name + '.mp3',
             })
+
             loading.value = false
         } catch (error) {
             console.error(error)
@@ -150,24 +158,25 @@ async function download() {
 }
 
 async function includeMetadata(
-    trackInfo: Required<MediaInfo>,
+    trackName: string,
+    metadata: MediaInfoMetadata,
+    audioBuffer: ArrayBuffer
 ): Promise<string> {
-    const trackData = await (await fetch(trackInfo.downloadUrl)).arrayBuffer()
-    const trackImageData = trackInfo.metadata.imageUrl
-        ? await (await fetch(trackInfo.metadata.imageUrl)).arrayBuffer()
+    const trackImageData = metadata.imageUrl
+        ? await (await fetch(metadata.imageUrl)).arrayBuffer()
         : null
 
-    const writer = new ID3Writer(trackData)
+    const writer = new ID3Writer(audioBuffer)
 
-    writer.setFrame(ID3_TITLE, trackInfo.metadata.title)
-    writer.setFrame(ID3_ARTIST, [trackInfo.metadata.artist])
-    writer.setFrame(ID3_PUBLISHER_URL, trackInfo.metadata.url)
+    writer.setFrame(ID3_TITLE, metadata.title)
+    writer.setFrame(ID3_ARTIST, [metadata.artist])
+    writer.setFrame(ID3_PUBLISHER_URL, metadata.url)
 
     if (trackImageData) {
         writer.setFrame(ID3_IMAGE, {
             type: ID3_COVERFRONT_IMAGE,
             data: trackImageData,
-            description: trackInfo.name,
+            description: trackName,
         })
     }
 

@@ -1,15 +1,17 @@
 import { FFmpeg } from '@ffmpeg/ffmpeg'
 import { toBlobURL } from '@ffmpeg/util'
 
-export async function convertM3u8ToMp3(playlistData: string) {
+export async function loadFfmpeg() {
     const ffmpeg = new FFmpeg()
     const baseURL = 'https://cdn.jsdelivr.net/npm/@ffmpeg/core@0.12.10/dist/esm'
+
     ffmpeg.on('log', ({ message }) => {
         console.log(message)
     })
     ffmpeg.on('progress', ({ progress }) => {
         console.log(progress)
     })
+
     await ffmpeg.load({
         coreURL: await toBlobURL(
             `${baseURL}/ffmpeg-core.js`,
@@ -21,20 +23,21 @@ export async function convertM3u8ToMp3(playlistData: string) {
         ),
     })
 
+    return ffmpeg
+}
+
+export async function convertM3u8ToMp3(ffmpeg: FFmpeg, playlistData: string) {
     let fetchedSegmentsM3u8Playlist = playlistData
 
     await Promise.all(
         playlistData.split('\n').map(async (line) => {
-            let url: URL
+            const urlStartIndex = line.indexOf('https://')
 
-            if (line.startsWith('https://')) {
-                url = new URL(line)
-            } else if (line.startsWith('#EXT-X-MAP:URI')) {
-                const secondHalf = line.split('#EXT-X-MAP:URI="')[1]
-                url = new URL(secondHalf.replace('"', ''))
-            } else {
+            if (urlStartIndex == -1) {
                 return
             }
+
+            const url = new URL(line.slice(urlStartIndex).replace('"', ''))
 
             const response = await fetch(url)
 
@@ -81,5 +84,11 @@ export async function convertM3u8ToMp3(playlistData: string) {
 
     const result = await ffmpeg.readFile('result.mp3')
 
-    return result
+    if (!(result instanceof Uint8Array)) {
+        throw new TypeError(
+            'Unexpected ffmpeg result file type: got string instead of Uint8Array',
+        )
+    }
+
+    return result.buffer
 }

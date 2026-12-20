@@ -95,6 +95,8 @@ const options = reactive({
 })
 const loading = ref(false)
 
+const { waitForFfmpeg } = useFfmpegWasm()
+
 async function download() {
     const trackLinkValue = trackLink.value
     if (trackLinkValue.length < 1) {
@@ -123,15 +125,20 @@ async function download() {
 
             const trackInfo: MediaInfo = await response.json()
 
-            const trackM3u8Data = await (await fetch(trackInfo.downloadUrl)).text()
-            const mp3Buffer = await convertM3u8ToMp3(trackM3u8Data)
+            const trackM3u8Data = await (
+                await fetch(trackInfo.downloadUrl)
+            ).text()
+            const mp3Buffer = await convertM3u8ToMp3(
+                await waitForFfmpeg(),
+                trackM3u8Data,
+            )
 
             if (options.includeMetadata && trackInfo.metadata) {
                 await new JsFileDownloader({
                     url: await includeMetadata(
                         trackInfo.name,
                         trackInfo.metadata,
-                        mp3Buffer
+                        mp3Buffer,
                     ),
                     filename: trackInfo.name + '.mp3',
                 })
@@ -160,7 +167,7 @@ async function download() {
 async function includeMetadata(
     trackName: string,
     metadata: MediaInfoMetadata,
-    audioBuffer: ArrayBuffer
+    audioBuffer: ArrayBuffer,
 ): Promise<string> {
     const trackImageData = metadata.imageUrl
         ? await (await fetch(metadata.imageUrl)).arrayBuffer()

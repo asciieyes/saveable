@@ -47,7 +47,6 @@
 
 <script setup lang="ts">
 import JsFileDownloader from 'js-file-downloader'
-import { createFFmpeg } from '@ffmpeg/ffmpeg'
 import type { MediaInfo } from '~/types/media-info'
 import {
     DEFAULT_DOWNLOAD_ERROR_MESSAGE,
@@ -62,6 +61,8 @@ const loading = ref(false)
 useHead({
     title: 'Download video from YouTube | Saveable',
 })
+
+const { waitForFfmpeg } = useFfmpegWasm()
 
 async function download() {
     const videoLinkValue = videoLink.value
@@ -112,26 +113,28 @@ async function extractAudio() {
 
             const videoBuffer = await videoResponse.arrayBuffer()
 
-            const ffmpeg = createFFmpeg({
-                mainName: 'main',
-                log: false,
-                corePath:
-                    'https://unpkg.com/@ffmpeg/core-st@0.11.1/dist/ffmpeg-core.js',
-            })
-            await ffmpeg.load()
+            const ffmpeg = await waitForFfmpeg()
 
-            ffmpeg.FS(
-                'writeFile',
+            await ffmpeg.writeFile(
                 'videoToExtractFrom.mp4',
                 new Uint8Array(videoBuffer, 0, videoBuffer.byteLength),
             )
-            await ffmpeg.run(
+            await ffmpeg.exec([
                 '-i',
                 'videoToExtractFrom.mp4',
                 'extractedAudio.mp3',
-            )
+            ])
 
-            const extractedAudio = ffmpeg.FS('readFile', 'extractedAudio.mp3')
+            const extractedAudio = await ffmpeg.readFile('extractedAudio.mp3')
+            if (!(extractedAudio instanceof Uint8Array)) {
+                console.error(
+                    'Unexpected ffmpeg output: expected Uint8Array instead of ' +
+                        typeof extractedAudio,
+                )
+                throw new TypeError('Unexpected error occurred')
+            }
+
+            await ffmpeg.deleteFile('extractedAudio.mp3')
 
             new JsFileDownloader({
                 url: URL.createObjectURL(

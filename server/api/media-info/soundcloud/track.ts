@@ -4,6 +4,29 @@ import getTrackDownloadUrl from '~/server/utils/get-track-download-url'
 import type { MediaInfo } from '~/types/media-info'
 import type { SoundcloudApiTrack } from '~/types/soundcloud-api'
 
+async function unshortenUrlIfNeeded(trackUrl: string) {
+    const url = new URL(trackUrl)
+
+    if (url.hostname === 'on.soundcloud.com') {
+        return (await fetch(trackUrl)).headers.get('Location') ?? trackUrl
+    } else {
+        return trackUrl
+    }
+}
+
+function getLargeArtworkUrl(artworkUrl: string) {
+    /*
+        soundcloud api returns that type of tracks 
+        artwork (pic) - https://i1.sndcdn.com/artworks-435uih3u6ngfi-de64hj-large.jpg.
+        despite the suffix '-large.jpg', the resolution is small asf.
+        
+        a larger size picture stored at urls with this
+        format - https://i1.sndcdn.com/artworks-435uih3u6ngfi-de64hj-t500x500.jpg
+    */
+    const SMALL_ARTWORK_ENDING = '-large.jpg'
+    return artworkUrl.slice(0, -SMALL_ARTWORK_ENDING.length) + '-t500x500.jpg'
+}
+
 export default defineEventHandler<Promise<MediaInfo>>(async (event) => {
     const trackUrl = getQuery(event)['url']?.toString()
     const clientId = getClientId()
@@ -24,8 +47,9 @@ export default defineEventHandler<Promise<MediaInfo>>(async (event) => {
         })
     }
 
+    const unshortenedUrl = await unshortenUrlIfNeeded(trackUrl)
     const response = await fetch(
-        API_BASE_URL + `/resolve?client_id=${clientId}&url=${trackUrl}`,
+        API_BASE_URL + `/resolve?client_id=${clientId}&url=${unshortenedUrl}`,
     )
 
     if (!response.ok) {
@@ -78,16 +102,3 @@ export default defineEventHandler<Promise<MediaInfo>>(async (event) => {
         },
     }
 })
-
-function getLargeArtworkUrl(artworkUrl: string) {
-    /*
-        soundcloud api returns that type of tracks 
-        artwork (pic) - https://i1.sndcdn.com/artworks-435uih3u6ngfi-de64hj-large.jpg.
-        despite the suffix '-large.jpg', the resolution is small asf.
-        
-        a larger size picture stored at urls with this
-        format - https://i1.sndcdn.com/artworks-435uih3u6ngfi-de64hj-t500x500.jpg
-    */
-    const SMALL_ARTWORK_ENDING = '-large.jpg'
-    return artworkUrl.slice(0, -SMALL_ARTWORK_ENDING.length) + '-t500x500.jpg'
-}

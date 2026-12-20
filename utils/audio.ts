@@ -7,9 +7,9 @@ export async function convertM3u8ToMp3(playlistData: string) {
     ffmpeg.on('log', ({ message }) => {
         console.log(message)
     })
-    ffmpeg.on("progress", ({ progress }) => {
+    ffmpeg.on('progress', ({ progress }) => {
         console.log(progress)
-    });
+    })
     await ffmpeg.load({
         coreURL: await toBlobURL(
             `${baseURL}/ffmpeg-core.js`,
@@ -64,7 +64,20 @@ export async function convertM3u8ToMp3(playlistData: string) {
 
     await ffmpeg.writeFile('playlist.m3u8', fetchedSegmentsM3u8Playlist)
 
-    await ffmpeg.exec(['-v', 'trace', '-i', 'playlist.m3u8', 'result.mp3'])
+    await ffmpeg.exec([
+        '-v',
+        'trace',
+        '-i',
+        'playlist.m3u8',
+        '-vn',
+        '-c:a',
+        'libmp3lame',
+        '-b:a',
+        '160k',
+        '-ar',
+        '44100',
+        'result.mp3',
+    ])
 
     const result = await ffmpeg.readFile('result.mp3')
 

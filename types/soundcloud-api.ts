@@ -10,6 +10,8 @@ export interface SoundcloudApiTrack {
     media: {
         transcodings: {
             url: string
+            quality: string
+            preset: string
             format: {
                 protocol: 'hls' | 'progressive'
             }

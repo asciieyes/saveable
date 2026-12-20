@@ -4,7 +4,12 @@ export default async function getTrackDownloadUrl(
     track: SoundcloudApiTrack,
     clientId: string,
 ) {
-    const transcoding = track.media.transcodings[0]
+    const transcoding = track.media.transcodings.find(
+        (transcoding) =>
+            transcoding.preset === 'aac_160k' &&
+            transcoding.quality === 'sq' &&
+            transcoding.format.protocol === 'hls',
+    )
 
     if (!transcoding) {
         return undefined

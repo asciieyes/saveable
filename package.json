@@ -38,8 +38,9 @@
     },
     "dependencies": {
         "@distube/ytdl-core": "^4.14.4",
-        "@ffmpeg/core": "^0.11.0",
-        "@ffmpeg/ffmpeg": "^0.11.6",
+        "@ffmpeg/core": "^0.12.10",
+        "@ffmpeg/ffmpeg": "^0.12.15",
+        "@ffmpeg/util": "^0.12.2",
         "@netlify/functions": "^1.6.0",
         "@nuxt/image": "^1.0.0-rc.3",
         "@pinia/nuxt": "^0.4.9",

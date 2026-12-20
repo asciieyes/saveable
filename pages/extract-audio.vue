@@ -34,7 +34,6 @@
 </template>
 
 <script lang="ts" setup>
-import { createFFmpeg } from '@ffmpeg/ffmpeg'
 import JsFileDownloader from 'js-file-downloader'
 import { DEFAULT_SERVER_EXTRACT_ERROR_MESSAGE } from '~/constants/messages'
 
@@ -46,6 +45,8 @@ const { errorTextVisible, errorText, showErrorText } = useErrorText()
 const loading = ref(false)
 
 const uploadedFile = ref<File | null>()
+
+const { waitForFfmpeg } = useFfmpegWasm()
 
 async function extract() {
     if (uploadedFile.value) {
@@ -60,26 +61,28 @@ async function extract() {
         const videoBuffer = await uploadedFile.value.arrayBuffer()
 
         try {
-            const ffmpeg = createFFmpeg({
-                mainName: 'main',
-                log: false,
-                corePath:
-                    'https://unpkg.com/@ffmpeg/core-st@0.11.1/dist/ffmpeg-core.js',
-            })
-            await ffmpeg.load()
+            const ffmpeg = await waitForFfmpeg()
 
             const targetVideoFilename =
                 'videoToExtractFrom.' + uploadedFile.value.type.split('/')[1]
 
-            ffmpeg.FS(
-                'writeFile',
+            await ffmpeg.writeFile(
                 targetVideoFilename,
                 new Uint8Array(videoBuffer, 0, videoBuffer.byteLength),
             )
 
-            await ffmpeg.run('-i', targetVideoFilename, 'extractedAudio.mp3')
+            await ffmpeg.exec(['-i', targetVideoFilename, 'extractedAudio.mp3'])
 
-            const extractedAudio = ffmpeg.FS('readFile', 'extractedAudio.mp3')
+            const extractedAudio = await ffmpeg.readFile('extractedAudio.mp3')
+            if (!(extractedAudio instanceof Uint8Array)) {
+                console.error(
+                    'Unexpected ffmpeg output: expected Uint8Array instead of ' +
+                        typeof extractedAudio,
+                )
+                throw new TypeError('Unexpected error occurred')
+            }
+
+            await ffmpeg.deleteFile('extractedAudio.mp3')
 
             new JsFileDownloader({
                 url: URL.createObjectURL(
